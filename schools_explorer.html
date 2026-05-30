@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Belgium International Schools Explorer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --blue-dark:   #0C447C;
+    --blue-mid:    #185FA5;
+    --blue-light:  #E6F1FB;
+    --blue-pale:   #f0f6fd;
+    --amber-dark:  #633806;
+    --amber-mid:   #BA7517;
+    --amber-light: #FAEEDA;
+    --green-dark:  #27500A;
+    --green-light: #EAF3DE;
+    --red-light:   #FCEBEB;
+    --red-dark:    #791F1F;
+    --gray-50:     #F7F6F3;
+    --gray-100:    #EDECE8;
+    --gray-200:    #D3D1C7;
+    --gray-600:    #5F5E5A;
+    --gray-900:    #2C2C2A;
+    --border:      rgba(0,0,0,0.09);
+    --border-med:  rgba(0,0,0,0.14);
+    --radius:      8px;
+    --radius-lg:   12px;
+  }
+
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; font-size: 13px; color: var(--gray-900); background: var(--gray-50); }
+
+  /* ── Layout ── */
+  #app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  header { padding: 10px 18px; background: #fff; border-bottom: 0.5px solid var(--border-med); display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  header h1 { font-size: 15px; font-weight: 600; color: var(--gray-900); }
+  header .sub { font-size: 12px; color: var(--gray-600); }
+  .cochlear-badge { margin-left: auto; background: var(--amber-light); color: var(--amber-dark); border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 500; }
+
+  #main { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── Left panel ── */
+  #left { width: 55%; display: flex; flex-direction: column; border-right: 0.5px solid var(--border-med); background: #fff; overflow: hidden; }
+
+  #table-wrap { overflow: auto; flex: 1; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { position: sticky; top: 0; z-index: 10; background: var(--gray-900); color: #fff; font-weight: 500; font-size: 11px; text-align: left; padding: 8px 10px; white-space: nowrap; border-right: 0.5px solid rgba(255,255,255,0.12); cursor: pointer; user-select: none; }
+  thead th:last-child { border-right: none; }
+  thead th .sort-arrow { margin-left: 4px; opacity: 0.5; font-size: 10px; }
+  thead th.sorted .sort-arrow { opacity: 1; }
+
+  tbody tr { border-bottom: 0.5px solid var(--border); cursor: pointer; transition: background 0.1s; }
+  tbody tr:hover { background: var(--blue-pale); }
+  tbody tr.active { background: var(--blue-light); outline: 2px solid var(--blue-mid); outline-offset: -2px; }
+
+  td { padding: 7px 10px; vertical-align: top; line-height: 1.45; }
+  td.nowrap { white-space: nowrap; }
+  td.wrap { max-width: 200px; }
+  td.wrap-wide { max-width: 260px; }
+
+  td a { color: var(--blue-mid); text-decoration: none; }
+  td a:hover { text-decoration: underline; }
+
+  .fee { font-weight: 600; }
+  .fee-low  { color: var(--green-dark); }
+  .fee-mid  { color: var(--amber-mid); }
+  .fee-high { color: var(--red-dark); }
+
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 500; white-space: nowrap; }
+  .b-green  { background: var(--green-light); color: var(--green-dark); }
+  .b-amber  { background: var(--amber-light); color: var(--amber-dark); }
+  .b-red    { background: var(--red-light);   color: var(--red-dark); }
+  .b-blue   { background: var(--blue-light);  color: var(--blue-dark); }
+
+  /* ── Detail drawer ── */
+  #detail { border-top: 0.5px solid var(--border-med); background: var(--gray-50); flex-shrink: 0; max-height: 220px; overflow-y: auto; padding: 12px 16px; }
+  #detail.empty { display: flex; align-items: center; justify-content: center; height: 54px; color: var(--gray-600); font-size: 12px; }
+  #detail h3 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  #detail h3 a { color: var(--gray-900); text-decoration: none; }
+  #detail h3 a:hover { color: var(--blue-mid); }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; }
+  .detail-item label { display: block; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray-600); margin-bottom: 2px; }
+  .detail-item p { font-size: 12px; color: var(--gray-900); line-height: 1.5; }
+
+  /* ── Map panel ── */
+  #right { flex: 1; display: flex; flex-direction: column; }
+  #map { flex: 1; }
+
+  /* ── Leaflet overrides ── */
+  .leaflet-popup-content { font-size: 12px; line-height: 1.5; min-width: 180px; }
+  .leaflet-popup-content b { font-size: 13px; }
+  .popup-meta { font-size: 11px; color: var(--gray-600); margin-top: 3px; }
+  .popup-fee  { margin-top: 6px; font-weight: 600; }
+
+  /* custom markers */
+  .marker-school, .marker-cochlear { border-radius: 50%; border: 3px solid #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 5px rgba(0,0,0,0.3); transition: transform 0.15s; }
+  .marker-school  { width: 30px; height: 30px; background: var(--blue-mid); }
+  .marker-cochlear{ width: 34px; height: 34px; background: var(--amber-mid); }
+  .marker-school.active { background: var(--amber-mid); transform: scale(1.3); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--gray-200); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#185FA5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <div>
+      <h1>Belgium International Schools Explorer</h1>
+      <span class="sub">English-medium schools with Year 10 · sorted by peak drive time to office</span>
+    </div>
+    <span class="cochlear-badge">📍 Cochlear Benelux, Mechelen</span>
+  </header>
+
+  <div id="main">
+    <div id="left">
+      <div id="table-wrap">
+        <table id="tbl">
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="detail" class="empty">Click a row to see full details</div>
+    </div>
+    <div id="right">
+      <div id="map"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const COCHLEAR = { lat: 51.0167, lng: 4.4808 };
+let SCHOOLS = [];
+
+// Embedded fallback — stays in sync with schools.json via json_to_excel.py
+// UPDATE THIS BLOCK whenever schools.json changes (copy-paste the JSON here)
+const SCHOOLS_EMBEDDED = [{"name":"International School of Belgium (ISBe)","nameShort":"ISBe","siteUrl":"https://www.isbelgium.be/","address":"Kleine Steenweg 191, 2627 Aartselaar, Antwerp","addressUrl":"https://www.google.com/maps/search/Kleine+Steenweg+191,+2627+Aartselaar,+Belgium","city":"Antwerp (Aartselaar)","curriculum":"IPC / Cambridge Primary \u2192 IGCSE \u2192 IB DP","students":"~400","yr10students":"~22","fees":24400,"results":"IGCSE at Year 10/11; IB DP at Years 12\u201313; specific pass rates not publicly disclosed","subjects":"Cambridge IGCSE: English, Maths, Sciences, Humanities, Languages, ICT, Arts.","extra":"Sports, arts, after-school activities.","notes":"Combines Cambridge/IPC primary with IGCSE and IB DP pathway. Near Antwerp. Ages 2.5\u201318.","distKm":19,"peakMin":28,"lat":51.134,"lng":4.387},{"name":"Montgomery International School","nameShort":"Montgomery","siteUrl":"https://www.mischool.be/","address":"133 Rue du Duc, 1200 Brussels","addressUrl":"https://www.google.com/maps/search/133+Rue+du+Duc,+1200+Brussels,+Belgium","city":"Brussels","curriculum":"IB (MYP + DP)","students":"~200","yr10students":"~17","fees":33750,"results":"100% IB DP pass rate (6 consecutive years); exceeded global avg by 5 pts in 2022","subjects":"IB MYP Year 5: Language & Literature, Language Acquisition, Humanities, Sciences, Maths, Arts, PE, Design.","extra":"Climbing, swimming, basketball, fencing. Drama productions (Lion King, Shrek, Jungle Book). Overnight trips to Rome, Barcelona, Paris, Denmark.","notes":"Small school, strong pastoral care. 50+ nationalities. Fees \u20ac26,000\u2013\u20ac33,750.","distKm":34,"peakMin":58,"lat":50.8478,"lng":4.4218},{"name":"British School of Brussels (BSB)","nameShort":"BSB","siteUrl":"https://www.britishschool.be/","address":"Pater Dupierreuxlaan 1, 3080 Tervuren","addressUrl":"https://www.google.com/maps/search/Pater+Dupierreuxlaan+1,+3080+Tervuren,+Belgium","city":"Tervuren (Brussels)","curriculum":"British (IGCSE \u2192 A-Level / IB DP / BTEC)","students":"1,260","yr10students":"~116","fees":46700,"results":"IB DP avg 35.4 (2025) \u2014 top 1% globally; A-Level pass rate 99%+; #1 IB ranking in Belgium","subjects":"GCSE: English, Maths, Sciences, Humanities, Languages (French/Dutch/Spanish/German), Arts, ICT, PE, Drama, Music, DT.","extra":"100+ enrichment clubs (included in fees). Sports: football, swimming, tennis, athletics, rugby, basketball. Arts: drama, music, visual arts. Trips, leadership programmes.","notes":"20 min from central Brussels. 70+ nationalities. No campus levy; enrichment included in fees. Three post-16 pathways: A-Levels, IB DP, BTEC.","distKm":38,"peakMin":65,"lat":50.8245,"lng":4.5203},{"name":"Antwerp International School (AIS)","nameShort":"AIS","siteUrl":"https://www.ais-antwerp.be/","address":"Veltwijcklaan 180, 2180 Ekeren, Antwerp","addressUrl":"https://www.google.com/maps/search/Veltwijcklaan+180,+2180+Ekeren,+Antwerp,+Belgium","city":"Antwerp","curriculum":"IB (PYP + MYP + DP)","students":"~639","yr10students":"~38","fees":38750,"results":"IB DP offered; 7:1 student-faculty ratio; specific results not publicly disclosed","subjects":"IB MYP Year 5: standard MYP subject groups plus design, arts, language acquisition.","extra":"Extensive after-school and co-curriculum programme.","notes":"40 nationalities. 7:1 student-faculty ratio. Ekeren suburb, north Antwerp. Application fee applies.","distKm":46,"peakMin":65,"lat":51.2844,"lng":4.4055},{"name":"Bogaerts International School (BIS)","nameShort":"Bogaerts","siteUrl":"https://www.bischool.com/","address":"Rue Engeland 555, 1180 Uccle (South); also North campus in Diegem","addressUrl":"https://www.google.com/maps/search/Rue+Engeland+555,+1180+Uccle,+Belgium","city":"Brussels (Uccle / Diegem)","curriculum":"IB (PYP + MYP + DP)","students":"~550","yr10students":"~35","fees":24050,"results":"IB DP offered; results not publicly disclosed","subjects":"IB MYP: Language & Literature, Language Acquisition, Individuals & Societies, Sciences, Mathematics, Arts, PE, Design.","extra":"Sports, arts, after-school activities. Two campuses.","notes":"Most affordable major Brussels IB school. 10% sibling discount. Application fee \u20ac1,000. Near NATO/EU institutions (Diegem campus).","distKm":40,"peakMin":68,"lat":50.7988,"lng":4.3497},{"name":"International School of Brussels (ISB)","nameShort":"ISB","siteUrl":"https://www.isb.be/","address":"Kattenberg 19, 1170 Brussels","addressUrl":"https://maps.app.goo.gl/mQYUzUGzz4Jp8Ctv5","city":"Brussels","curriculum":"IB (MYP + DP), US Diploma, AP, BTEC","students":"1,300+","yr10students":"~154","fees":51105,"results":"100% US HS Diploma; ~75% IB DP (largest cohort in Belgium); IB avg ~33","subjects":"IB MYP: Language & Literature, Language Acquisition, Individuals & Societies, Sciences, Mathematics, Arts, PE, Design. Options: music, drama, visual arts, filmmaking, robotics, coding, sustainability.","extra":"15 sports incl. American football, lacrosse, field hockey, baseball, softball, volleyball. 100+ ISB Plus clubs: robotics, chess, debate, martial arts, drama, fashion design, outdoor discovery.","notes":"Oldest English-medium school in Belgium (est. 1951). 60+ nationalities. Not-for-profit. Application fee \u20ac2,000.","distKm":42,"peakMin":70,"lat":50.812,"lng":4.4158},{"name":"St. John's International School","nameShort":"St. John's","siteUrl":"https://www.stjohns.be/","address":"Dr\u00e8ve Richelle 146, 1410 Waterloo","addressUrl":"https://www.google.com/maps/search/Dreve+Richelle+146,+1410+Waterloo,+Belgium","city":"Waterloo (Brussels)","curriculum":"IB (PYP + MYP + DP)","students":"525","yr10students":"~28","fees":29695,"results":"IB DP avg 36 \u2014 best in Belgium 2025; top score 43; many students 38+","subjects":"IB MYP Year 5: Language & Literature, Language Acquisition, Individuals & Societies, Sciences, Mathematics, Arts, PE & Health, Design, interdisciplinary units.","extra":"Football, volleyball, cross country, swimming, basketball, rugby, track & field, baseball, softball, golf. Dance, music, theatre, visual arts. Theatrical productions.","notes":"Small school (525 students), personalised learning. Residential campus. Boarding available. Day fees \u20ac13,255\u2013\u20ac29,695. Est. 1964.","distKm":53,"peakMin":85,"lat":50.7162,"lng":4.3987}];
+
+// ── Column definitions ──────────────────────────────────────────────────────
+const COLS = [
+  { key: "name",         label: "School",              render: s => `<a href="${s.siteUrl}" target="_blank">${s.name}</a>`, sortVal: s => s.name },
+  { key: "city",         label: "City",                render: s => s.city, sortVal: s => s.city },
+  { key: "address",      label: "Address",             render: s => `<a href="${s.addressUrl}" target="_blank">${s.address}</a>`, sortVal: s => s.address, cls: "wrap" },
+  { key: "curriculum",   label: "Curriculum",          render: s => s.curriculum, sortVal: s => s.curriculum, cls: "wrap" },
+  { key: "students",     label: "Students",            render: s => s.students, sortVal: s => parseInt(s.students.replace(/\D/g,''))||0 },
+  { key: "yr10students", label: "Est. Yr 10",          render: s => s.yr10students, sortVal: s => parseInt(s.yr10students.replace(/\D/g,''))||0 },
+  { key: "fees",         label: "Yr 10 Fees",          render: s => {
+      const cls = s.fees < 30000 ? 'fee-low' : s.fees < 45000 ? 'fee-mid' : 'fee-high';
+      return `<span class="fee ${cls}">€${s.fees.toLocaleString()}</span>`;
+    }, sortVal: s => s.fees },
+  { key: "results",      label: "Graduation Results",  render: s => s.results, sortVal: s => s.results, cls: "wrap-wide" },
+  { key: "subjects",     label: "Yr 10 Subjects",      render: s => s.subjects, sortVal: s => s.subjects, cls: "wrap-wide" },
+  { key: "extra",        label: "Extracurricular",     render: s => s.extra, sortVal: s => s.extra, cls: "wrap-wide" },
+  { key: "notes",        label: "Notes",               render: s => s.notes, sortVal: s => s.notes, cls: "wrap" },
+  { key: "distKm",       label: "Dist (km)",           render: s => `<span class="badge b-blue">${s.distKm} km</span>`, sortVal: s => s.distKm },
+  { key: "peakMin",      label: "Peak Drive",          render: s => {
+      const cls = s.peakMin <= 40 ? 'b-green' : s.peakMin <= 65 ? 'b-amber' : 'b-red';
+      return `<span class="badge ${cls}">${s.peakMin} min</span>`;
+    }, sortVal: s => s.peakMin },
+];
+
+let sortKey = "peakMin", sortAsc = true, selectedIdx = null;
+
+function getSorted() {
+  const col = COLS.find(c => c.key === sortKey);
+  return [...SCHOOLS].sort((a, b) => {
+    const va = col.sortVal(a), vb = col.sortVal(b);
+    if (va < vb) return sortAsc ? -1 : 1;
+    if (va > vb) return sortAsc ? 1 : -1;
+    return 0;
+  });
+}
+
+function renderTable() {
+  const thead = document.getElementById('thead');
+  const tbody = document.getElementById('tbody');
+
+  thead.innerHTML = '<tr>' + COLS.map(c =>
+    `<th class="${c.key === sortKey ? 'sorted' : ''}" data-key="${c.key}">
+      ${c.label}
+      <span class="sort-arrow">${c.key === sortKey ? (sortAsc ? '▲' : '▼') : '⇅'}</span>
+    </th>`
+  ).join('') + '</tr>';
+
+  const sorted = getSorted();
+  tbody.innerHTML = sorted.map((s, i) => {
+    const origIdx = SCHOOLS.indexOf(s);
+    return `<tr class="${origIdx === selectedIdx ? 'active' : ''}" data-idx="${origIdx}">` +
+      COLS.map(c => `<td class="${c.cls||'nowrap'}">${c.render(s)}</td>`).join('') +
+    '</tr>';
+  }).join('');
+
+  thead.querySelectorAll('th').forEach(th => {
+    th.addEventListener('click', () => {
+      if (sortKey === th.dataset.key) sortAsc = !sortAsc;
+      else { sortKey = th.dataset.key; sortAsc = true; }
+      renderTable();
+    });
+  });
+
+  tbody.querySelectorAll('tr').forEach(tr => {
+    tr.addEventListener('click', e => {
+      if (e.target.tagName === 'A') return;
+      selectSchool(parseInt(tr.dataset.idx));
+    });
+  });
+}
+
+function renderDetail(s) {
+  const detail = document.getElementById('detail');
+  detail.classList.remove('empty');
+  detail.innerHTML = `
+    <h3><a href="${s.siteUrl}" target="_blank">${s.name} ↗</a></h3>
+    <div class="detail-grid">
+      <div class="detail-item"><label>Curriculum</label><p>${s.curriculum}</p></div>
+      <div class="detail-item"><label>To Cochlear Mechelen</label><p>${s.distKm} km &nbsp;·&nbsp; ${s.peakMin} min peak</p></div>
+      <div class="detail-item"><label>Graduation results</label><p>${s.results}</p></div>
+      <div class="detail-item"><label>Year 10 subjects</label><p>${s.subjects}</p></div>
+      <div class="detail-item"><label>Extracurricular</label><p>${s.extra}</p></div>
+      <div class="detail-item"><label>Notes</label><p>${s.notes}</p></div>
+    </div>`;
+}
+
+// ── Map ─────────────────────────────────────────────────────────────────────
+let map, leafletMarkers = [];
+
+function initMap() {
+  map = L.map('map').setView([50.95, 4.42], 9);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+    maxZoom: 18
+  }).addTo(map);
+
+  // Cochlear marker
+  const cochlearEl = document.createElement('div');
+  cochlearEl.className = 'marker-cochlear';
+  cochlearEl.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`;
+  L.marker([COCHLEAR.lat, COCHLEAR.lng], { icon: L.divIcon({ className:'', html: cochlearEl.outerHTML, iconSize:[34,34], iconAnchor:[17,17], popupAnchor:[0,-20] }) })
+    .bindPopup('<b>Cochlear Benelux</b><div class="popup-meta">Schaliënhoevedreef 20i<br>2800 Mechelen</div>')
+    .addTo(map);
+
+  SCHOOLS.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.className = 'marker-school';
+    el.id = `leaflet-marker-${i}`;
+    el.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
+    const m = L.marker([s.lat, s.lng], {
+      icon: L.divIcon({ className:'', html: el.outerHTML, iconSize:[30,30], iconAnchor:[15,15], popupAnchor:[0,-18] })
+    }).bindPopup(`
+      <b>${s.name}</b>
+      <div class="popup-meta">${s.city}<br><a href="${s.addressUrl}" target="_blank">${s.address}</a></div>
+      <div class="popup-fee">€${s.fees.toLocaleString()}/yr &nbsp;·&nbsp; ${s.distKm} km &nbsp;·&nbsp; ${s.peakMin} min peak</div>
+    `).addTo(map);
+    m.on('click', () => selectSchool(i));
+    leafletMarkers.push(m);
+  });
+}
+
+function updateMarkers() {
+  SCHOOLS.forEach((s, i) => {
+    const el = leafletMarkers[i].getElement();
+    if (!el) return;
+    const inner = el.querySelector('.marker-school');
+    if (!inner) return;
+    if (i === selectedIdx) {
+      inner.style.background = '#BA7517';
+      inner.style.transform = 'scale(1.3)';
+    } else {
+      inner.style.background = '#185FA5';
+      inner.style.transform = 'scale(1)';
+    }
+  });
+}
+
+function selectSchool(idx) {
+  selectedIdx = idx;
+  renderTable();
+  renderDetail(SCHOOLS[idx]);
+  updateMarkers();
+  map.setView([SCHOOLS[idx].lat, SCHOOLS[idx].lng], 11, { animate: true });
+  leafletMarkers[idx].openPopup();
+
+  // scroll selected row into view
+  const active = document.querySelector('#tbody tr.active');
+  if (active) active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// ── Init ────────────────────────────────────────────────────────────────────
+fetch('schools.json')
+  .then(r => r.json())
+  .then(data => { SCHOOLS = data; renderTable(); initMap(); })
+  .catch(() => { SCHOOLS = SCHOOLS_EMBEDDED; renderTable(); initMap(); });
+</script>
+</body>
+</html>
